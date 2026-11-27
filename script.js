@@ -763,7 +763,14 @@
     showStep('already');
   }
 
-  function askName() {
+  // The name step serves both answers: Accept, and "I don't know yet" (so the
+  // committee can see who's still deciding, not a row with no name).
+  const nameQuestion = form.querySelector('label.rsvp-q');
+  let intent = 'accepted';
+
+  function askName(nextIntent = 'accepted') {
+    intent = nextIntent;
+    nameQuestion.textContent = intent === 'maybe' ? "No worries! What's your name?" : "Yay! What's your name?";
     unpick();
     nameInput.value = '';
     showStep('name');
@@ -771,19 +778,14 @@
     renderPicker();
     nameInput.focus();
   }
-  document.getElementById('rsvp-accept').addEventListener('click', askName);
-  document.getElementById('rsvp-change').addEventListener('click', askName);
+  document.getElementById('rsvp-accept').addEventListener('click', () => askName('accepted'));
+  document.getElementById('rsvp-change').addEventListener('click', () => askName('accepted'));
   document.getElementById('rsvp-not-me').addEventListener('click', () => {
     askName();
     setHint('Pick your own name. If someone else answered as you, tell the committee.');
   });
 
-  document.getElementById('rsvp-maybe').addEventListener('click', () => {
-    const data = { status: 'maybe', at: new Date().toISOString() };
-    saveRsvp(data);
-    sendRsvp(data);
-    showStep('maybe');
-  });
+  document.getElementById('rsvp-maybe').addEventListener('click', () => askName('maybe'));
 
   // ---------- Send button: idle -> sending -> sent ----------
   const sendLabel = sendBtn.querySelector('.btn-label');
@@ -900,7 +902,7 @@
     nameInput.blur();
     setSendState('sending');
 
-    const data = { status: 'accepted', name, at: new Date().toISOString() };
+    const data = { status: intent, name, at: new Date().toISOString() };
     const [outcome] = await Promise.all([sendRsvp(data), pause(MIN_SENDING_MS)]);
 
     if (outcome === 'not-on-list') {
@@ -914,7 +916,15 @@
     }
 
     // 'ok', 'already', or 'queued' (no signal: it goes through next time they open this)
-    saveRsvp(data);
+    if (data.status === 'maybe' && outcome !== 'already') {
+      saveRsvp(data);
+      setSendState('idle');
+      showStep('maybe');
+      return;
+    }
+
+    // A yes — or a "not sure" from a name the sheet already has as going, which stays a yes
+    saveRsvp({ ...data, status: 'accepted' });
     if (roster) roster.going.add(name);
     markCalendarGoing();
     if (outcome === 'already') {

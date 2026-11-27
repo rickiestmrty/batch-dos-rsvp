@@ -1,6 +1,6 @@
 import { recordRsvp } from '../lib/rsvp.js'
 
-/** Vercel serverless function: POST /api/rsvp  { status: 'accepted' | 'maybe', name? } */
+/** Vercel serverless function: POST /api/rsvp  { status: 'accepted' | 'maybe', name } */
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     res.setHeader('allow', 'POST')
